@@ -4,7 +4,9 @@
 # Source = the public repo Vita-2713llen/My-Claude-Guide, branch main — run it only AFTER that merge.
 #   bash qoders-command.sh <skill name>...
 set -euo pipefail
-[[ $# -ge 1 ]] || { echo "Usage: bash qoders-command.sh <skill name>..." >&2; exit 1; }
+# skills-sync itself is the user's personal tool: it never goes to qoders-AI.
+set -- $(printf '%s\n' "$@" | grep -vx 'skills-sync' || true)
+[[ $# -ge 1 ]] || { echo "Usage: bash qoders-command.sh <skill name>...  (skills-sync is never sent to qoders)" >&2; exit 1; }
 paths=""; allow=""
 for n in "$@"; do
   paths+=" .claude/skills/$n"

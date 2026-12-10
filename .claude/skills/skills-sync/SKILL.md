@@ -56,4 +56,5 @@ copies the skills from the public `My-Claude-Guide` `main`: **merge My-Claude-Gu
 - Never delete a skill that was not in the upload (e.g. the old `page-check` in My-Claude-Guide) unless asked.
 - Never force-push; never push to `main` directly — always PR + merge.
 - No secrets, no personal data in commits.
-- Keep this skill itself in all three repos: when it changes, sync it like any other skill.
+- This skill is the user's personal tool: it lives only in the two Vita-2713llen repos and **never goes to
+  qoders-AI** (`qoders-command.sh` drops it from the list by itself).
