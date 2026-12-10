@@ -748,3 +748,504 @@ Collected on one port; none is project-specific.
 | Escaping that escapes nothing | `str_replace( '<', '<', $json )` — the same character on both sides, under a comment claiming it was the protection. Prefer a flag (`JSON_HEX_TAG`) to a hand-rolled replacement: a flag cannot be written so that it silently does nothing |
 | Text sanitised and still carrying live markup | `html_entity_decode( wp_strip_all_tags( $x ) )` strips real tags, then turns `&lt;script&gt;` back into one. Reversing the order is safe and eats legitimate text like `status <2`; strip, decode, then strip again **only if** the decode produced something tag-shaped |
 | A stored setting reaching a `<style>` block through a character blacklist | a blacklist answers "is this one of the things I thought of", and `url()` passes it. Validate by the **kind** the control collected — colour, length, number, weight, keyword — and refuse a kind nobody declared |
+
+## The site is whole for you and broken for the client — role-gated editor code
+
+**Everything the editor does differently for a non-administrator is untested by
+construction**, because the person who builds the theme is the administrator. This
+is the single most expensive shape of bug in a port: it does not appear in any
+measurement, any screenshot or any audit run from the builder's own account, and
+the client meets it on the first day with a site that looks destroyed.
+
+### Never withdraw `customClassName`
+
+The obvious way to stop a client typing classes is to take the field away:
+
+```js
+if ( ! SETTINGS.canEditTheme ) {
+    settings.supports = Object.assign( {}, settings.supports, { customClassName: false } );
+}
+```
+
+That line does not hide a field. Core declares the `className` attribute only
+while `customClassName` is supported (`addAttribute`) and writes it into saved
+markup on the same condition (`addSaveProps`). With the support off, the class
+stops existing for that user: their editor regenerates the block without it, and
+the result no longer matches the database.
+
+```
+stored :  <nav class="wp-block-group is-style-breadcrumb">
+theirs :  <nav class="wp-block-group">
+```
+
+That is *Block contains unexpected or invalid content*, on **every block carrying
+a class** — 404 of them across 196 of 256 pattern files on the port where it was
+found. **And a named block style is a class**, so the line breaks the very thing
+it was meant to protect: the client can no longer open a single section whose look
+they picked by name.
+
+Hide the **control** instead, never the support —
+`templates/upqode-panel/assets/upqode-panel/hide-class-field.js` matches the
+field by its translated label and sets `display: none`. The worst a hidden control
+can do is fail to hide; a withdrawn support takes the markup down with it.
+
+### Guarantee the client's role keeps `unfiltered_html` — for a different reason
+
+Without that capability WordPress runs everything the user saves through KSES, and
+**KSES does not understand block markup**: it is the filter that once removed 82
+characters from a home page while the save reported success. Single-site WordPress
+grants editors the capability by default, so the snippet below is a guarantee, not
+a grant — it puts the capability back if a plugin, a host or a role editor takes it
+away, and the `has_cap` guard means the roles option is written once.
+
+🔴 **It is not the cure for “unexpected or invalid content”, and must not be
+offered as one.** On the port above, measured on the day: the editor role already
+held `unfiltered_html`, so adding it changed nothing, and the block that showed the
+warning survived `wp_kses_post()` whole — 562 bytes in, 562 bytes out, every block
+comment intact. The warning came from `customClassName`, above. Fix the cause; keep
+this for what it actually protects.
+
+```php
+add_action( 'init', function () {
+    $role = get_role( 'editor' );
+
+    if ( $role && ! $role->has_cap( 'unfiltered_html' ) ) {
+        $role->add_cap( 'unfiltered_html' );
+    }
+} );
+```
+
+And it is a security decision, to be made out loud rather than copied: the
+capability lets that role save raw `<script>` into post content, and a site
+typically has ten or more accounts holding it. **Never on multisite**, where core
+withholds it from everyone but the network administrator on purpose.
+
+### So, before handover
+
+Open the editor **as the role the client will actually hold**, not as an
+administrator with a capability filtered off. Make a second account with that
+role; a filter on `user_can` in `functions.php` proves nothing, because the thing
+that breaks is what the JavaScript was handed at page load.
+
+- [ ] a page of the theme's own patterns opens with **zero** validation warnings
+- [ ] a block style can be picked, saved, reopened
+- [ ] the panel's controls are all there, and the class field is not
+- [ ] a save round-trips: save, reload, nothing has changed in the markup
+
+One person holding two accounts on the same site is the cheapest way to see it:
+same page, same moment, one window clean and the other a wall of warnings.
+
+## Twelve that are silent — the value is refused, not reported
+
+Every one of these leaves the page looking as though the CSS written most
+recently is at fault. Nothing errors, nothing is logged, every computed style
+checks out.
+
+### `rgba()` in a block attribute is dropped, and the class stays
+
+`safecss_filter_attr()` rejects **functional colour notation**, so
+`wp_style_engine_get_styles()` returns an empty rule for it. Measured:
+
+```
+rgba(24,33,38,0.4) -> css: ''                           classes: has-background
+rgb(24,33,38)      -> css: ''                           classes: has-background
+#18212666          -> css: 'background-color:#18212666' classes: has-background
+```
+
+It applies to `style.color.background`, `style.color.text`,
+`style.border.color` and `style.shadow`. Core still adds `has-background` from
+the attribute and then drops the declaration that would have drawn it, so it
+reads on screen as "the background disappeared", never as a bad value.
+**Gradients pass through with their `rgba()` intact**, and so does
+`core/cover`'s overlay, which cover writes into its own span without consulting
+the style engine — which is why half a page keeps its translucency and makes the
+other half look like a stylesheet bug.
+
+**Write colours in block attributes as 8-digit hex**, never `rgba()`.
+`.4 x 255 = 102 = 0x66`, so `rgba(24,33,38,.4)` is `#18212666` — and the browser
+computes back to exactly `rgba(24, 33, 38, 0.4)`, which is how to prove the
+conversion rather than trust it. Leave the design's own `rgba()` alone in **CSS
+files**; this is only about values that travel as block attributes.
+
+Grepping for `rgba(` does not find them: on one port 96 occurrences in the
+patterns, of which **3** were actually dropped. The audit that does: render
+every pattern, `parse_blocks()` it, put each colour leaf through
+`wp_style_engine_get_styles()`, and flag the leaves that come back with empty
+css.
+
+### A palette colour belongs in the attribute as its slug, not as a style object
+
+A colour from the palette has two spellings, and they are not interchangeable:
+
+```
+{"style":{"color":{"background":"var:preset|color|sky-blue-14"}}}
+<div class="… has-background" style="background-color:var(--wp--preset--color--sky-blue-14)">
+
+{"backgroundColor":"sky-blue-14"}
+<div class="… has-sky-blue-14-background-color has-background">
+```
+
+Both paint the same pixels **locally**. A "remove unused CSS" pass keeps a
+preset it can see used **as a class** and cannot see an inline `style` at all:
+on one deploy it kept 55 of 71 presets and dropped exactly the 16 newest tints,
+so cards lost their backgrounds and borders fell back to nothing — on the live
+site only. Converted to the slug form, 71 of 71 survive and no safelist is
+needed for colour at all.
+
+**The two halves move together** — an attribute without its class, or a class
+without its attribute, is an invalid block. Four shapes do **not** take the
+class on the tag after the comment:
+
+| block | where the class goes |
+|---|---|
+| `core/button` | the inner `<a class="wp-block-button__link">`, never the `wp-block-button` wrapper |
+| `core/separator` | carries ONE colour and prints TWO classes — `has-X-color` **and** `has-X-background-color` — with no inline style |
+| any dynamic block of the theme's own | nowhere: `get_block_wrapper_attributes()` prints the class itself. Touch only the attribute |
+| a tag holding `<?php` inside its class | by hand. `<[a-z][^>]*>` stops at the `>` inside the PHP and corrupts the file |
+
+`templates/validate-blocks.php` sees none of these. The editor is the authority:
+it prints what `save()` would have written.
+
+### A `--` inside an SVG comment makes the whole file undecodable
+
+XML forbids a double hyphen in a comment. An SVG that breaks that rule does not
+degrade — the browser refuses to decode it as an image, and a `mask: url(…)`
+over it paints **nothing**. The tile is simply empty and white.
+
+The two meet constantly in a theme that documents itself, because a CSS custom
+property is spelled with two leading hyphens: one explanatory line naming
+`var(--sky-blue-14)` at the top of an icon cost that icon. Two sibling icons
+carried leading comments and worked, which is what makes the comment look
+innocent: the fault is the `--`, not the comment.
+
+- In an SVG comment, never spell a custom property in full. Name the token
+  without its leading dashes.
+- When a masked mark is invisible and the CSS reads correctly, ask the browser
+  whether the **file** decodes — `new Image()`, `onerror` — instead of reading
+  the rule again. `maskImage` resolves to the right URL either way.
+- The sweep across the set: flag every `assets/icons/*.svg` whose comment body
+  contains `--`, then decode all of them in a page.
+
+### `:has()` cannot be nested inside another `:has()`
+
+`:has(:not(:has(img)))` is an invalid selector and the browser drops the whole
+rule in silence. It comes up exactly where it is most useful — "take this
+section away when its gallery is empty". Use `:empty`, or a server-side test.
+
+### Re-saving an imported post can rename its URL
+
+An import commonly leaves several posts sharing one `post_name`; MySQL stores
+that happily. WordPress notices only on the next save:
+`wp_unique_post_slug()` does **not** filter by status for a non-hierarchical
+type, so a *drafted* duplicate still occupies the slug and the post being saved
+gets `-2` or `-3` appended. Nothing warns, and the editor shows the new slug
+only after a reload.
+
+The old URL still answers — core stores `_wp_old_slug` and 301s — so a renamed
+post looks fine while its canonical, its sitemap entry and every internal link
+quietly point somewhere new.
+
+**Before any bulk re-save of imported posts**, count the shared slugs and clear
+the duplicate drafts first (rename them `<slug>-dup-<id>`). Afterwards compare
+each post's `link` against what it was, not just its content.
+
+### A scripted insert does not get the author you expect
+
+A script loaded through `wp-load.php` has no logged-in user, so
+`wp_insert_post()` takes whatever `post_author` defaults to — on one port that
+was an imported account with a real person's name, and the client saw a
+stranger's byline on eight pages. Pass `'post_author' => <id>` explicitly to
+every insert and update that makes a page, and **read the author back
+afterwards**: the id being accepted is not proof it was stored.
+
+### `meta_value IN (509,510,2026)` makes MySQL cast the column
+
+`meta_value` is text. Comparing it to **unquoted numbers** casts the column to a
+number for the comparison, and a leading-digit string becomes that number — so
+`2026/08/photo.jpg` "equals" post 2026.
+
+```sql
+-- WRONG: matches _wp_attached_file, _joomla_path, event_start, provider_phone …
+SELECT meta_key FROM wp_postmeta WHERE meta_value IN (509,510,2026)
+-- RIGHT
+SELECT meta_key FROM wp_postmeta WHERE meta_value IN ('509','510','2026')
+```
+
+Asked which records referenced a set of posts, the unquoted form answered
+**17 kinds of reference** and every one was that cast; quoted it dropped to 4,
+and all four were coincidence too — a number that happens to equal a post id is
+not a reference. The real answer was zero. It hides in the text columns:
+`meta_value`, `option_value`, `post_name`.
+
+### `trim()` takes a list of BYTES, and the damage surfaces far away
+
+`ltrim( $s, " \t\n\r,.-–—" )` does not trim an en dash. PHP's trim family takes
+bytes, so the real list is space, tab, newline, return, comma, full stop,
+hyphen, **E2, 80, 93, 94** — and a string starting with a curly quote (`E2 80
+9C`) loses its `E2` and `80` and keeps a bare `9C`, which is not a character at
+all.
+
+Then `preg_split( '/(\s+)/u', … )` **returns false** on invalid UTF-8 rather
+than throwing, the caller counts `false` as zero, and a listing page answers 500
+three clicks away from the trim. Use a pattern, not a byte list:
+
+```php
+preg_replace( '/^[\s,.\-\x{2013}\x{2014}]+/u', '', $s )
+```
+
+and guard every `/u` match over content you did not write:
+`if ( false === $parts ) { return $unchanged; }`.
+
+### Links are not always `href`s
+
+Patterns that build a list from a PHP array hold their addresses as
+`'href' => '/about/'` and echo `esc_url( $row['href'] )`. **A grep for `href="/`
+finds none of them.** On one port every literal was fixed and the home page
+still shipped sixteen root-relative links; they were found by reading the
+rendered page.
+
+So **audit links by rendering, not by grepping**:
+
+```js
+[...document.querySelectorAll('a[href]')].map(a => a.getAttribute('href'))
+  .filter(h => h && h.startsWith('/') && !h.startsWith('//'))
+```
+
+`getAttribute`, not `.href` — the property resolves to absolute and hides the
+very thing being looked for. Check for mangled ones too:
+`/site\.local\/(https?:|mailto:|tel:)/`, which is what wrapping `home_url()`
+around an array that also holds outside addresses produces. A resolver that
+takes one leading slash to `home_url()` and leaves two slashes or any scheme
+alone is the fix; a blanket wrap turns `https://example.com` into
+`http://this-site/https://example.com`.
+
+### A class can be assembled, so three families of class look dead
+
+A dead-class audit that searches CSS, PHP, JS and the database reported 44 dead
+classes on one theme, then 25, then **1** — and acting on round one would have
+deleted the stylesheets of sixteen sections and the icons of four portals:
+
+| it looked dead because | the name is really made by |
+|---|---|
+| the filename is never written | `'assets/css/sections-' . $key . '.css'` |
+| the class is built inside **markup** | `class="prefix-pl-ico-<?php echo esc_attr( $card['icon'] ); ?>"` |
+| a wrapper block names itself from its slug | `array( 'class' => 'prefix-' . $slug )` |
+
+So collect, before judging anything: every `'prefix-' .` concatenation, every
+`prefix-<?php` in markup, and every slug the section-block registrar loops over.
+And **strip comments before walking rules** — `([^{}]+)\{` reads the prose
+before a brace as a selector, which filled the first report with docblocks
+labelled "whole rule".
+
+### A rotated box measures bigger than it is
+
+`getBoundingClientRect()` gives the box **after** every transform. A 30x30
+square with `transform: rotate(45deg)` reports **42.4 x 42.4**. On one FAQ page
+the question card's plus sign was measured with every `<details>` forced open,
+read as "42 wide and red", and built that way — twelve cards 12px too tall and
+the band 144 out. It is 30 wide and tinted until it opens.
+
+Measure anything that moves in its **resting** state, or read
+`getComputedStyle(e).width/height` rather than the rect. When a probe has to
+open folds to reach the body, read the summary's parts in a second pass with
+them shut: a probe that opens a fold also changes what the summary looks like.
+
+### A wrapping row whose widths are all fixed is one pixel from collapsing
+
+Measured on a home page: left column 423 + gap 22 + two 426 cards with 24
+between = **1321** against a row of **1320**, so the cards dropped underneath at
+*every* width from 1280 up and nothing in the markup looked wrong. The design
+never has this sum, because above its largest tier it scales the whole section.
+
+Pin the one column that must keep its size (`grow: 0, shrink: 0`) and let the
+rest take what is left; the fixed number then falls out of the arithmetic by
+itself. **Whenever a row adds fixed widths to the container's own width, suspect
+that before measuring anything else.**
+
+## `auto-fit` collapses tracks and still reports them
+
+Comparing a ported grid against the design by
+`gridTemplateColumns.split(' ').length` reports differences that are not there.
+The design uses `repeat(auto-fit, minmax(…, 1fr))`: `auto-fit` collapses the
+tracks it does not fill, **but the browser still lists them**, so a two-item row
+comes back as four tracks on the design side and two on the port side, which
+states a count per screen. The two lay out identically. One run reported five
+such "differences", all nothing — and a real one would have been lost among
+them.
+
+**Compare the width of the first item instead**, which also catches the thing
+that matters: a column too many makes every card narrower.
+
+```js
+el.firstChild.getBoundingClientRect().width + 'w x' + el.children.length
+  + '@' + columnGap + '/' + rowGap
+```
+
+Two more in the same check, both of which made a clean page look broken:
+
+- **`innerText` diffs go out of step.** Anything the design draws with a
+  pseudo-element and the port writes as real text — or a CSS counter against a
+  typed "01" — shifts every later line and reports dozens of differences that
+  are one. Filter those exact strings out of **both** sides before diffing and
+  report the difference separately.
+- **A full-page screenshot never scrolls**, so every `loading="lazy"` picture
+  below the fold is missing from it, on both sides. Set `loading = 'eager'` and
+  scroll through before the shot, or empty tiles read as a defect.
+
+## The editor session needs TWO cookies, not one
+
+Driving the editor with a minted cookie is the only real block validator, and
+`auth_redirect()` validates the **auth** cookie (`wordpress_<hash>`, scheme
+`auth`) — not `logged_in`. A cookie minted with only `logged_in` validates
+perfectly in PHP and is still bounced to `wp-login.php` with `reauth=1`. Both
+must carry the same session token from
+`WP_Session_Tokens::get_instance( $id )->create( $exp )`; without a token
+WordPress rejects it outright.
+
+Three more things that made a harness lie on the same port:
+
+- **Scroll the port before measuring.** A scroll reveal holds its element at
+  `opacity: 0` until the observer fires, and the observer never fires in a
+  viewport that never moves — so everything below the fold reads as "missing
+  from the port". The first run reported a whole band absent from a page whose
+  markup carries it.
+- **Measure horizontal position against the element's own parent.** Against a
+  guessed "content column" the guess picks a different ancestor on each side,
+  and every row then reports the same constant offset.
+- **Exclude the editor's own furniture from a canvas read.**
+  `wp-block-post-title` is an `<h1>` holding the page title, so it pairs by text
+  with the hero heading and then differs in everything.
+
+And strip a stylesheet's `?v=` cache-buster before looking the path up, or a
+rule reader silently reads only the page's inline CSS and answers "0 rules".
+
+## Four more things about that CLI run, each of which looks like a database fault
+
+All four were met on one machine and none of them says what it means.
+
+- **A path with parentheses breaks `php -d`.** Local now installs under
+  `C:/Program Files (x86)/…`, and PHP parses a `-d` value with the ini parser,
+  which treats `(` as syntax: the run dies with `syntax error, unexpected '('`
+  **before** it loads mysqli. Put the quotes *inside* the argument so PHP sees
+  them —
+  `-d 'extension_dir="C:/Program Files (x86)/.../ext"'` — and note the folder is
+  `bin/win64/ext`, not `extensions`, with names needing the `php_` prefix and the
+  `.dll` suffix there.
+- **`DB_HOST` must be the IPv6 localhost.** `wp-config.php` says `localhost`,
+  which fails from the CLI, and `127.0.0.1:<port>` gives *"MySQL server has gone
+  away"* because mysqld listens on IPv6 only. Use `[::1]:<port>`, define it
+  **before** requiring `wp-load.php`, and take the port from Local's own
+  `sites.json` — `netstat` is misleading, it shows an unrelated neighbouring port
+  with PID 0. wp-config defines the constant too, so expect a *"Constant already
+  defined"* warning; the earlier define wins, so filter the warning out of the
+  output rather than the define.
+- **`kses_remove_filters()` before `wp_update_post()`.** With no logged-in user
+  the save runs through KSES, which does not understand block markup: it quietly
+  removed 82 characters from an 82,922-character home page while
+  `wp_update_post()` reported success. Always `wp_slash()` the content, then
+  **read it back out of the database and compare lengths** — that read-back is
+  what caught it. Revisions hold the pre-edit content, so a damaged save is
+  repaired from the revision rather than by hand.
+- **A development stack has about two PHP workers**, and a stuck request holds
+  one for as long as `max_execution_time` allows — twenty minutes on one install,
+  with the web server's read timeout longer still. Two stuck requests stop the
+  site answering altogether, while the front page keeps working because the cache
+  serves it as a static file, which makes it look as though the site is fine.
+  So: open the editor for **one** page at a time, never run a probe against the
+  site while a browser has the editor open, put `await b.close()` in a `finally`
+  in every browser script, and give the editor load a short timeout so a slow
+  load fails fast instead of parking a worker. Measure rendering in the PHP CLI —
+  `apply_filters( 'the_content', … )`, `rest_do_request()` — wherever the question
+  allows it.
+
+### And a file the theme edits by script may be CRLF
+
+A needle written with a bare `\n` then fails **asymmetrically**, which is the
+worst kind: `'\n.rail,'` matches, because `\n` is the second byte of `\r\n`, so
+needles that start at a line beginning work by accident and build confidence;
+`'{\n\t.rail,'` can never match, because the real bytes are `{\r\n\t`, and it
+reports "NOT FOUND" for a block that is plainly in the file.
+
+Edit such a file **line-based** — `split(/\r?\n/)` … `join('\r\n')` — never with
+a multi-line string pasted out of it, and check for lone LFs afterwards. The same
+trap eats a byte substitution done with `sed` under MSYS, which reads CRLF and
+writes LF: it silently stripped 752 carriage returns out of one stylesheet.
+
+---
+
+## Moving a value into the panel: three ways it goes wrong quietly
+
+The panel's whole promise is that the sidebar is the truth, so a value it owns
+must live there and NOWHERE else. Moving them out of a ported stylesheet is
+mechanical — and every one of these failed silently on one port.
+
+🔴 **A property is one unit, not one rule.** The panel writes `!important`, so
+moving ONE rule for a property beats every other rule in the theme that sets
+the same property for the same class — a grouped selector, a descendant, a
+state, another file. Those rules keep existing and stop working. Find every
+rule that sets the pair (class, property) in ANY selector shape, and move all
+of them or none.
+
+🔴 **The panel drops a word it does not know, without a word.** Its vocabulary
+is `flex-start · center · flex-end · stretch · baseline` — and `start` is valid
+CSS that is not in it. The attribute is accepted, nothing is written, and the
+element falls back: a sticky heading went from 246px to 1106px, stretching to
+its grid row. Check the value against the panel's own lists before moving it.
+
+🔴 **A band that is not one of the seven.** A rule inside `(min-width: 992px)
+and (max-width: 1279px)` has no panel value of its own, because that band IS
+the base. And a stray `max-width: 1080px` — an eighth screen — writes to a
+screen the panel ignores, so the value simply disappears.
+
+**And the check that proves the move is not "nothing changed".** A snapshot of
+the page before and after answers "what did this touch", which is worth having.
+It does NOT answer "was this right", because what you had may have been wrong:
+on one port the move looked like 393 regressions and was in fact repairing
+`blockGap` flattening the design's own margins. **Measure against the design.**
+
+## The panel's parts class never reaches a static block
+
+🔴 **`render_block_data` setting `attrs['className']` does nothing to a static
+core block.** A dynamic block builds its wrapper from the attributes at render,
+so it picks the class up; a static one — group, image, paragraph, buttons, which
+is nearly every block a section is made of — renders the HTML that was SAVED,
+and an attribute added after the save never touches it.
+
+Measured on a port: of a header's `…Parts` classes, **not one** reached the page,
+while the `is-style-…` written beside them did, because core puts that one into
+the saved tag. So every rule in `header.css` addressed nothing, the header was
+unstyled on the front end, the markup read correctly in the editor, and every
+block reported itself valid.
+
+**The tell is the shape of the failure, not its size**: a whole section
+unstyled while its block comments plainly carry the classes.
+
+**Where the class has to go on**: the same `render_block` filter that already
+writes the panel's custom properties on to the first tag, with
+`WP_HTML_Tag_Processor::add_class()` — which is idempotent, so a dynamic block
+that drew its own wrapper is left alone. Keep the `render_block_data` filter as
+well: it is what a dynamic block reads.
+
+**And the check that proves it is a class name, not a regex.** `\b` treats a
+hyphen as a word boundary, so `\bprefix-header\b` matches inside
+`prefix-header-drawer` and reports a class present that is nowhere on the page.
+Collect the page's class attributes, split them on whitespace into a SET, and
+ask the set.
+
+**And the SAME attribute has a second half, on the way in.** The panel turns
+`…Parts` into a `className` when a block is SAVED, so core's `save()` rebuilds
+`class="wp-block-group prefix-pay-grid"` and compares it with what the pattern
+wrote. A pattern that sets the attribute and leaves the tag bare is a block the
+editor rebuilds differently from what it finds — **"Attempt recovery", every
+one of them**, while the page is perfect.
+
+Measured: **119 of 151 blocks invalid** on one home page, found only by opening
+the editor. SKILL.md already says to check that every `className` in a block
+comment is on the tag after it; `…Parts` is the same check and is easy to miss
+because the attribute is the theme's, not core's. Write them into the tag, in
+the order the panel's own save puts them — after the block's own classes.
+
+A tool that does it must skip SELF-CLOSING blocks (`/-->`): a dynamic block has
+no tag in the markup, its class is put on at render, and attaching its parts to
+the next tag merges two block comments into one line of nonsense that still
+parses and still renders.

@@ -170,3 +170,84 @@ inflates on files no page requests.
 And optimise **on the way in** — photographs to WebP, fonts to WOFF2, muted video
 stripped of its audio track and scaled to the frame it plays in — rather than as a
 pass at the end. A pass at the end is a migration.
+
+## The production caching layer edits your CSS and moves your scripts
+
+Where the house caching plugin has "minify", "combine" and "remove unused CSS"
+on — and it usually does — the stylesheet and the scripts a visitor receives are
+not the ones in the theme. Everything below was measured on a deploy where the
+site was perfect locally.
+
+**A theme can legitimately have no build step.** If the production path
+minifies, there is nothing to run, and "no build was run after editing CSS" is
+not a defect. Do not add one to satisfy a checklist. But two consequences are
+real, and both only appear away from the development machine.
+
+### Remove Unused CSS deletes any rule whose selector it cannot resolve
+
+It keeps a rule when it can match the selector's **rightmost** part against the
+served HTML. A selector ending in `:is( … )`, `:not( … )`, `*` or `[attr="…"]`
+it cannot resolve, so it deletes that rule while keeping every neighbour whose
+selector happens to end in a class. On one page that took four rules out of one
+file and left the other 23 — twelve cards lost their white background:
+
+```
+:is(.is-style-faq-card, .is-style-faq-plus)                   background, border, radius
+:is(.is-style-faq-card, .is-style-faq-plus) > :not(summary)   x3, the answer's body
+```
+
+**Only when signed out.** The plugin serves neither its cache nor the extract to
+a signed-in visitor, which is why the client saw it in an incognito window and
+nowhere else — and is the quickest way to tell a caching defect from any other.
+
+**Feed the safelist only what measures different.** One theme had about a hundred
+selectors of those shapes across fifteen files; safelisting them all switches the
+optimisation off for most of the site. Twenty pages compared element by element
+against the same pages running locally gave exactly **one** finding. Everything
+else was nil — including `*::before{box-sizing:border-box}`, which was also
+deleted and changed nothing on 905 elements.
+
+And **a safelist only bites when the extract is rebuilt**: after a deploy, clear
+the used CSS as a separate action. Clearing the page cache alone re-inlines the
+same stale extract, so the obvious button appears to do nothing.
+
+Two traps in measuring this, both of which produced confident nonsense first:
+
+- **Comparing two DOMs by index.** The live site carries a `<noscript>` twin per
+  lazy image and a different number of posts, so one missing element slides every
+  later comparison and the report fills with "tag LI -> A". Key each element by
+  its path from `<body>`.
+- **Jumping to the bottom of the page.** Lazy images then land and push the
+  footer back down, so its reveal never fires and a 1320x523 block reads as
+  opacity 0. Scroll the way a reader does.
+
+### Combine JavaScript lifts an inline head script into a deferred bundle
+
+A gate script at `wp_head` priority 1, whose whole job is to put a class on
+`<html>` before anything paints, ends up inside the combined bundle and loads
+with `defer`. The class then arrives after the document has been parsed. Measured
+on one deploy: a header **1046px tall with all five dropdowns open** before it
+snapped to 88, and text dropping to nothing after the page had painted.
+
+Exclude each gate by a marker from its own source — the plugin's combine filter
+matches with `strpos` on the inline content, its delay filter with a regex
+against the whole tag, so the two need different shapes of needle. Read both
+filter names out of the plugin's source rather than from memory.
+
+**The trap when testing it.** Blocking `**/cache/min/**` to kill the bundle also
+kills every minified **stylesheet**, which comes from the same folder — that
+reported a 2068px header that was the test's own doing. The development machine
+has no such folder, so local looked fine and the deploy looked broken, a
+difference invented entirely by the probe.
+
+### Every class a script adds at runtime must be safelisted
+
+`remove_unused_css` strips any selector it cannot see in the served HTML, so a
+state class added by JavaScript dies on the live site and never locally. Keep the
+list fed as the theme grows: the `is-*` state classes, the navigation's gate
+class, the "open" class on the body, the reveal-ready class, the arrival classes,
+and whatever a map or forms plugin adds.
+
+And **font preloading belongs in the theme**, not in the plugin's own box: the
+plugin is usually off locally, so a preload configured there would first be seen
+in production.

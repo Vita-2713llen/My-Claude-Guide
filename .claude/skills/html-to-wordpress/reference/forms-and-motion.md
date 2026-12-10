@@ -110,3 +110,65 @@ See `SKILL.md`, Step 10, and the panel template's README.
 
 **Reveal animations are switched off inside the editor canvas** — see
 `reference/editor-vs-front.md`.
+
+## A server-stamped timing guard is dead on a cached page
+
+The common anti-spam rule — stamp the page server-side, refuse a submission that
+comes back faster than N seconds — **never fires where a page cache is on**,
+because the stamp is whenever the cache entry was *built*, not when the visitor
+arrived. Every visitor inherits an elapsed time already far past the threshold.
+
+Proved by submitting instantly and being accepted; measured in the same request:
+`X-Cache: HIT`, `Age: 120`, stamp 121 seconds older than the moment the page was
+served. A code comment reasoning that staleness "only makes the interval larger,
+so the test survives caching" is true of false positives and false of the thing
+the test exists for.
+
+The honeypot and a stored-submission rate limit are unaffected and still work.
+The fix is a never-cache rule on the form's own URL — cheap on a dedicated form
+page, dearer on a content page that also carries a form, where a client-side
+stamp is the alternative.
+
+### Two configuration complaints a forms plugin will raise, read from its source
+
+- **"Invalid mailbox syntax".** The config validator replaces every mail tag with
+  its *minimum* input — nothing — before parsing, so `wordpress@[_site_domain]`
+  reaches the check as `wordpress@`. Quoting the display name does not help.
+  Compose the From from `home_url()`'s host at write time and never write the
+  host into the file, or staging sends as production.
+- **"Unsafe email config".** Its detector returns false only when the form is
+  subscribers-only or a captcha is active. A honeypot, a timing rule and a rate
+  limit are invisible to it, so it cannot be cleared while an autoresponder sends
+  to the visitor's own address — which is what an autoresponder is. A captcha is
+  a client decision; say so rather than silencing the warning.
+
+And a tag's `class:` lands on the **control**, not the row — for an acceptance
+tag that is the checkbox itself, so a `display: flex` written for the row makes
+the box block-level. The row is a `<label>` the plugin writes with no class at
+all.
+
+## A card moves as one; a band still staggers
+
+The rule a designer will state three times in a row: *a small card is animated
+whole, not element by element.* A thing that reads as one object — a card, a
+tile, a filter column — carries **one** reveal on itself and none on anything
+inside it. A **band** is the opposite: its eyebrow, heading and paragraph arrive
+one after another, which is the design's own sequence and must not be flattened.
+
+**The obvious test is wrong.** "Has a background" answered 94 groups across one
+theme and swept in every hero — which would have destroyed twenty staged heroes
+to fix twenty cards. A card is a group with a surface that is **not** full or
+wide aligned and **not** a section. And take the **outermost** card: a card may
+hold a small tile, and a rule that skips any card containing another card misses
+exactly the example the designer gave.
+
+### A stagger needs a ceiling
+
+A step meant for a row of three or four cards applied to a 73-row glossary left
+the last row waiting 7.2 seconds, with twelve rows still at zero opacity a second
+after the page settled. Cap it — `Math.min( place, 6 )` — so the first six step
+and the rest arrive with the sixth.
+
+And the page-level audit is worth writing once: count the text that has **no**
+reveal on it or on any ancestor. The big clusters are always query loops, where
+the reveal belongs on the row template.

@@ -7,7 +7,7 @@
 Прогін, у манифесті якого лишився ⚠️ not run, — незавершений. Рядок без машинного виміру не зникає:
 він стоїть тут з інструментом `person` або `route` і закривається через `scripts/record.cjs`.
 
-Усього: **228** перевірок · HARD 129 · HIGH 87 · MED 12 · LOW 0.
+Усього: **277** перевірок · HARD 155 · HIGH 110 · MED 12 · LOW 0.
 
 ## Як читати колонки
 
@@ -248,6 +248,55 @@
 | WP-13 | HARD | WP: editor canvas = front end at Desktop, Tablet and Mobile preview | `route` | WP | 2 |  |
 | WP-14 | HARD | WP: a content type with its own capability_type is editable by an administrator (map_meta_cap) | `wp-admin` | WP | 2 |  |
 | WP-15 | HIGH | WP: flexible-content layouts reusable, no unused layouts left, every shortcode option checked | `person` | WP | 2 | `acf` |
+| WPR-01 | HARD | WP: capability matrix walked — every role the site actually has is signed into and the screens, panels and fields it reaches are listed; a role that exists and was not opened is not closed | `route` | WP | 2 |  |
+| WPR-02 | HARD | WP: Author/Contributor cannot publish onto pages that speak for the company, cannot set the fields that place content in a page's furniture, and cannot embed raw markup (no core/html, no embed that renders an arbitrary iframe) | `route` | WP | 2 |  |
+| WPR-03 | HARD | WP: every registered meta key has sanitize_callback, auth_callback and an explicit show_in_rest; no key is exposed by default | `wp-admin` | WP | 2 |  |
+| WPR-04 | HARD | WP: REST read signed out per custom type and taxonomy — collection, single, _fields and ?search= return only what is meant to be public (a data-only type must not answer with the site's pages) | `qa-run` | WP | 2 |  |
+| WPR-05 | HARD | WP: DISALLOW_FILE_EDIT on, and both file editors answer by address, not only by a hidden menu item | `wp-admin` | WP | 2 |  |
+| WPR-06 | HIGH | WP: nothing in wp-admin hidden with CSS — a screen, row, panel or field that should not be there is unregistered or removed by its own hook | `wp-admin` | WP | 2 |  |
+| WPR-07 | HIGH | WP: every custom type and taxonomy has written labels — none reading "Post", none generated wording, admin-bar name included | `wp-admin` | WP | 2 |  |
+| WPR-08 | HARD | WP: no collection borrows the blog's permissions — every custom type has a capability_type of its own with map_meta_cap, and the roles holding those caps match the type's profile (editorial: Author writes, Editor publishes; structural: Editor and Administrator only) | `wp-admin` | WP | 2 |  |
+| WPA-01 | HARD | WP: a GET writes nothing — post, meta, option, transient, cron event or generated file; table hashes identical after fetching every public URL and every theme admin screen twice | `route` | WP | 2 |  |
+| WPA-02 | HIGH | WP: a settings screen the theme adds uses the Settings API (register_setting + a section + options.php), and sits where the client would look for it | `wp-admin` | WP | 2 |  |
+| WPA-03 | HIGH | WP: revisions capped, comments and pingbacks off where the site has none (on existing entries too), default category renamed or deliberately assigned so it cannot return on save | `wp-admin` | WP | 2 |  |
+| WPE-01 | HARD | WP: a value control accepts exactly what the server accepts — every permitted and every forbidden unit and function set, then read back from the served markup; a value the canvas applies and the server drops is a finding | `route` | WP | 2 |  |
+| WPE-02 | HARD | WP: an inherited value is shown as a placeholder, never as this screen's own filled value | `route` | WP | 2 |  |
+| WPE-03 | HARD | WP: a value set at one breakpoint writes that breakpoint and that side only — not all four sides, not the other screens | `route` | WP | 2 |  |
+| WPE-04 | HIGH | WP: "Reset" names what it clears, clears every screen the panel wrote, and is offered whenever anything is set | `route` | WP | 2 |  |
+| WPE-05 | HIGH | WP: each inspector panel appears by a declared per-block condition, and hiding one panel does not hide an unrelated one | `route` | WP | 2 |  |
+| WPE-06 | HARD | WP: a loop is ordered the same way in the editor as on the page | `route` | WP | 2 |  |
+| WPE-08 | HARD | WP: panel read-back — every value the page is using is visible in the sidebar at the screen that sets it; a value in effect showing as a blank field is a finding, because the designer cannot edit what the panel does not show | `route` | WP | 2 |  |
+| WPE-07 | HIGH | WP: a newly inserted container is usable — it has a layout picker and is not a 0px box; a field parses what a person types (48 means 48px, never 4px8) | `route` | WP | 2 |  |
+| WPC-01 | HARD | WP: zero empty containers in content — counted across every content type AND again after inserting every pattern, because patterns are where they come back | `wp-admin` | WP | 2 |  |
+| WPC-02 | HARD | WP: "Additional CSS class(es)" empty on every block, and every theme class written by a pattern or by PHP is used by CSS, PHP, JS or the database — the share of core blocks carrying a theme class recorded | `wp-admin` | WP | 2 |  |
+| WPC-03 | HIGH | WP: the share of plain containers per page recorded; a composite the design repeats is one block or one synced pattern, not a stack of containers with classes | `wp-admin` | WP | 2 |  |
+| WPC-04 | HIGH | WP: a section that appears on more than one page is a synced pattern, not a copy | `wp-admin` | WP | 2 |  |
+| WPC-05 | HIGH | WP: where a block can draw one of several marks, the mark is an attribute with a picker — the panel shows the chosen mark for every instance, not "nothing chosen" | `route` | WP | 2 |  |
+| WPH-01 | HARD | WP: no mechanism leaves content invisible — with JavaScript blocked, and after any reveal timeout, every element that carries content is visible; reveals match an exact attribute, never a substring of a class | `qa-run` | WP |  |  |
+| WPH-02 | HIGH | WP: a stagger actually staggers — the computed delay differs between the first and the last item of a real loop; and motion is opt-in per block with a page and a site switch | `qa-run` | WP |  |  |
+| WPP-01 | HARD | WP: render-blocking stylesheets and scripts counted per page; an asset loads only on pages that contain what it styles, and the panel's own stylesheet is inside the budget | `qa-run` | WP |  |  |
+| WPP-02 | HARD | WP: no front-end request fetches an external host — a job board, feed or API is a scheduled job writing a transient and the page reads only the transient | `route` | WP | 2 |  |
+| WPP-03 | HIGH | WP: queries per uncached page recorded, header and navigation separately; no per-item lookup inside a menu walk | `route` | WP | 2 |  |
+| WPP-04 | HIGH | WP: pattern registration runs no queries and no numberposts => -1; the editor does not load a megabyte of pattern JSON | `wp-admin` | WP | 2 |  |
+| WPP-05 | HARD | WP: every visitor gets the same build — the staleness check for built CSS/JS is not limited to administrators or to debug mode; signed-out and signed-in markup reference the same asset versions | `qa-run` | WP | 2 |  |
+| WPS-01 | HARD | WP: the theme writes no SEO — no title or description filter, no schema, no sitemap or robots filter, no meta fields of its own; anything it must add is one named tag recorded in the handover | `wp-admin` | WP | 2 |  |
+| WPS-02 | HARD | WP: every non-indexable address carries its own noindex — thank-you, gated, data-only and empty parent pages — not an environment-wide "discourage search engines" that is switched off at launch | `qa-run` | WP | 2 |  |
+| WPS-03 | HARD | WP: the 404 of an entry the reader may not see carries no title, description or canonical of that entry | `qa-run` | WP |  |  |
+| WPS-04 | HIGH | WP: the head is assembled once — no second render of the page inside wp_head, and any output buffer is closed only at the level it was opened | `qa-run` | WP |  |  |
+| WPS-05 | HARD | WP: an archive with no entries is not a soft 404 — every category, tag, author and date archive is either closed, redirected to the listing the design has, or answers with an empty state in words; a styled 200 with nothing on it is a finding | `qa-run` | WP |  |  |
+| WPX-01 | HARD | WP: security headers present on a cached response fetched signed out, not only on the uncached one a signed-in developer sees | `qa-run` | WP | 2 |  |
+| WPX-02 | HARD | WP: the SVG sanitiser is tested against the known bypasses — non-admin upload paths, nested escapes, @import, attributes on the root element, UTF-16 — and SVG is accepted through nothing else | `route` | WP | 2 |  |
+| WPX-03 | HARD | WP: no JSON blob placed in an attribute by esc_attr(wp_json_encode()) alone; no innerHTML in an editor script; no style attribute built from an unparsed value; no content URL rewritten from the requested host | `wp-admin` | WP | 2 |  |
+| WPD-01 | HARD | WP: no absolute or root-relative URL in content, meta or block attributes — the database searched for every host the project has used, development hosts included | `wp-admin` | WP | 2 |  |
+| WPD-02 | HIGH | WP: no brand colour literal in CSS, SVG or content, and no JavaScript state class (is-on / is-open / is-active) saved into a block | `wp-admin` | WP | 2 |  |
+| WPD-03 | HIGH | WP: nothing the client must be able to change is a constant in PHP — form and portal ids, external links, a legal name, the words that end an entry; and code never looks a term up by its name | `wp-admin` | WP | 2 |  |
+| WPD-04 | HIGH | WP: published-and-empty entries counted and listed (an entry with no text and no link that a public index still lists is a finding); ordering is a field the client controls, so a new entry does not land first by default | `wp-admin` | WP | 2 |  |
+| WPT-01 | HIGH | WP: a plugin's job is not in the theme — tracking and consent, redirects, accounts, custom code injection, SEO; each is a plugin or a plugin setting, or named in the handover as deliberate | `wp-admin` | WP | 2 |  |
+| WPT-02 | HIGH | WP: comments in theme CSS and JS carry no date, person, client or ticket reference — those files are served to every visitor; and no comment describes a state that has changed | `route` | WP | 2 |  |
+| WPT-03 | HIGH | WP: no dead code at handover — no filters for an absent plugin, no uncalled helper, no second copy of one that exists; blocks and hooks registered in exactly one place | `wp-admin` | WP | 2 |  |
+| WPT-04 | HIGH | WP: translations regenerated with the last string added, and a README/handover naming what is deliberate, what a core update can undo, every screen the theme adds, every capability it changes and every scheduled job it creates | `wp-admin` | WP | 2 |  |
+| WPT-06 | HIGH | WP: every template in the set has an address that shows it — asked once per template; one no URL reaches is removed or named in the handover, because an edit the client makes there goes nowhere | `wp-admin` | WP | 2 |  |
+| WPT-05 | HIGH | WP: leftovers walked with counts — trashed entries of every type, auto-drafts, orphaned rows of a cut type, stale term counts, media used by nothing or only by trashed entries, templates saved over theme files, patterns used nowhere, scheduled events of jobs that no longer exist, templates the site can never show | `wp-admin` | WP | 2 |  |
 | WF-01 | HARD | Custom code only where declared: site head/footer, every page head/footer and the registered-scripts list (template: none; client: decisions.allowedCustomCode); no stray HTML Embed or Code Block | `webflow` | Webflow | 2 |  |
 | WF-02 | HARD | Every form has a unique name (form data-name): two forms with different fields under one name, or a default name such as "Email Form", is a finding | `qa-run` | Webflow |  | `forms` |
 | WF-03 | HIGH | Form success/error and Collection List empty states are not the platform default texts | `qa-run` | Webflow |  |  |
@@ -304,5 +353,21 @@
 | EDIT-02 | `person` | person with permission → record.cjs |
 | WP-13 | `route` | canvas-diff tool where installed, else a person compares the editor at the three preview widths with the front-end screenshots → record.cjs |
 | WP-15 | `person` | person in wp-admin, read-only → record.cjs |
+| WPR-01 | `route` | a person signs in as each role (or the agent uses a provided session per role), read-only → record.cjs |
+| WPR-02 | `route` | sign in as Author and as Contributor; try to publish and to embed → record.cjs |
+| WPA-01 | `route` | hash the tables, fetch twice, hash again (WP-CLI where available) → record.cjs |
+| WPE-01 | `route` | set each value in the editor, compare canvas computed style with the served attribute → record.cjs |
+| WPE-02 | `route` | set one breakpoint only, read every other breakpoint's field and placeholder → record.cjs |
+| WPE-03 | `route` | set one side at one width, read the stored attribute → record.cjs |
+| WPE-04 | `route` | set values on two screens plus a border, reset, read the stored attribute → record.cjs |
+| WPE-05 | `route` | open the inspector on a paragraph, a heading, a container and a media block → record.cjs |
+| WPE-06 | `route` | compare the canvas order with the served order for every saved loop → record.cjs |
+| WPE-08 | `route` | open the panel on a finished section at each screen and read the fields against the computed values → record.cjs |
+| WPE-07 | `route` | insert a fresh container, type a bare number into a size field → record.cjs |
+| WPC-05 | `route` | open the panel on a sample of those blocks across pages → record.cjs |
+| WPP-02 | `route` | watch outbound requests during an uncached page render → record.cjs |
+| WPP-03 | `route` | SAVEQUERIES or a query monitor on an uncached render → record.cjs |
+| WPX-02 | `route` | upload the bypass fixtures as each role allowed to upload → record.cjs |
+| WPT-02 | `route` | grep the served CSS and JS comments → record.cjs |
 | WF-07 | `person` | person in Designer reads the Audits panel → record.cjs with the counts |
 | WF-11 | `webflow` | Webflow connection read-only (assets, collections, items) or a person in Designer → record.cjs |

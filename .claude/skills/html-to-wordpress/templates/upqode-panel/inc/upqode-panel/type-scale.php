@@ -405,9 +405,9 @@ add_action( 'init', 'xxp_type_scale_register' );
 function xxp_type_scale_editor_assets() {
 	wp_enqueue_script(
 		'xxp-type-scale',
-		get_theme_file_uri( 'upqode-panel/assets/type-scale.js' ),
+		get_theme_file_uri( 'assets/upqode-panel/type-scale.js' ),
 		array( 'wp-components', 'wp-element', 'wp-core-data', 'wp-data', 'wp-i18n' ),
-		xxp_panel_ver( 'upqode-panel/assets/type-scale.js' ),
+		xxp_panel_ver( 'assets/upqode-panel/type-scale.js' ),
 		true
 	);
 

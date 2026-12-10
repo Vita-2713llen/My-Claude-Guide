@@ -63,6 +63,24 @@
 		{ value: 'rem', label: 'rem', default: 0 },
 		{ value: 'vw', label: 'vw', default: 100 },
 		{ value: 'vh', label: 'vh', default: 100 },
+		/*
+		 * The viewport-height units a phone needs. `vh` on a phone is the height the
+		 * screen would have with the address bar hidden, so a `100vh` band is taller
+		 * than what is visible and its foot sits under the bar.
+		 *
+		 * `svh` is the SMALLEST that height ever gets (bar showing), so nothing is
+		 * ever cut off; `dvh` follows the bar as it hides and shows, which reflows
+		 * the page mid-scroll and must never be given to a pinned section.
+		 *
+		 * A panel value is ONE custom property, so it cannot carry the
+		 * `100vh` / `100svh` fallback pair a stylesheet writes as two declarations —
+		 * which is exactly why the unit itself has to be sayable here. Without these
+		 * two rows the value can be stored and is NOT editable: the sidebar's unit
+		 * control turns it back into `vh` the first time the field is touched.
+		 * The server validator in inc/upqode-panel/dimensions.php already accepts both.
+		 */
+		{ value: 'svh', label: 'svh', default: 100 },
+		{ value: 'dvh', label: 'dvh', default: 100 },
 	];
 
 	/* ---- the screens ---- */
@@ -2115,10 +2133,37 @@
 	);
 
 	/**
-	 * The three attributes exist on every block, so the editor keeps and saves
-	 * them. And the class field is taken away from anyone who cannot edit the
-	 * theme: a client picks a style by name; a class field is a place to make a
-	 * typo, not a place to design.
+	 * The three attributes exist on every block, so the editor keeps and saves them.
+	 *
+	 * AND THE CLASS FIELD IS NOT TAKEN AWAY HERE. NEVER WRITE THIS:
+	 *
+	 *     if ( ! SETTINGS.canEditTheme ) {
+	 *         settings.supports = Object.assign( {}, settings.supports, { customClassName: false } );
+	 *     }
+	 *
+	 * The intention is right — a client picks a style by name, and a class field is a place
+	 * to make a typo rather than a place to design. What that line actually switches off is
+	 * not the field but the whole class mechanism. Core's own `addAttribute` declares
+	 * `className` only while `customClassName` is supported, and `addSaveProps` writes it
+	 * into saved markup on the same condition. So for anyone without `edit_theme_options`
+	 * the attribute does not exist, the markup their editor regenerates comes out without
+	 * the class, and it no longer matches what is in the database:
+	 *
+	 *     stored :  <nav class="wp-block-group is-style-breadcrumb">
+	 *     theirs :  <nav class="wp-block-group">
+	 *
+	 * which is "Block contains unexpected or invalid content", on EVERY block carrying a
+	 * class — 404 of them across 196 of 256 pattern files on the port where this was found.
+	 * And a named block style IS a class, so the line also breaks the very thing it is
+	 * protecting.
+	 *
+	 * It is invisible to whoever builds the theme, because they are the administrator the
+	 * gate lets through. It surfaced only when one person turned out to hold two accounts on
+	 * the same site: same page, same moment, clean as the administrator and every section
+	 * broken as the editor.
+	 *
+	 * The field itself is hidden instead, by `xxp_panel_hide_class_field()` in panel.php,
+	 * which hides a control and therefore cannot take an attribute down with it.
 	 */
 	wp.hooks.addFilter( 'blocks.registerBlockType', 'xxp/panel-attributes', function ( settings ) {
 		settings.attributes = Object.assign( {}, settings.attributes, {
@@ -2126,10 +2171,6 @@
 			xxpSize: { type: 'object' },
 			xxpParts: { type: 'array' },
 		} );
-
-		if ( ! SETTINGS.canEditTheme ) {
-			settings.supports = Object.assign( {}, settings.supports, { customClassName: false } );
-		}
 
 		return settings;
 	} );

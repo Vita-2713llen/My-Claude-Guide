@@ -43,8 +43,14 @@ writes LF, and it silently took 752 carriage returns out of `panel.css`.
 | Styles → Export / Import | a row under Blocks | the five sections in one file |
 
 Core's own Dimensions, Layout and Border panels are hidden in the block
-inspector — one way in. "Additional CSS class(es)" is removed for anyone who
+inspector — one way in. "Additional CSS class(es)" is **hidden** from anyone who
 cannot `edit_theme_options`, and stays empty for everyone else.
+
+That field is hidden by `hide-class-field.js`, which matches it by its translated
+label. It must never be hidden by switching the block support off: `customClassName:
+false` removes the `className` attribute itself, and every block carrying a class —
+block styles included — then fails validation for that user and for nobody else. The
+long note is above the attribute filter in `dimensions.js`.
 
 ## UPQODE Dimensions — nine sections, one open
 

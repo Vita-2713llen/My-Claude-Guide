@@ -37,6 +37,7 @@ const windows = [
 //   border   a button's and an image's border belongs to the inner element, not the wrapper
 //   crop     object-position reaches the img or video inside as well
 //   fit      object-fit needs the inner element sized before it has anything to fit
+//   imgh     the picture's own height — the img inside an image block, width left to follow
 //
 // The order below is the order they come out in. Keep like with like: it is read.
 const kinds = [
@@ -69,6 +70,9 @@ const kinds = [
   ['align', 'align-items', 'plain'], ['wrap', 'flex-wrap', 'plain'],
   ['talign', 'text-align', 'plain'], ['fs', 'font-size', 'plain'],
   ['crop', 'object-position', 'crop'], ['fit', 'object-fit', 'fit'],
+  // After `fit` on purpose: both reach the picture, and a height said outright
+  // is meant to answer Fill's stretch rather than lose to it.
+  ['imgh', 'height', 'imgh'],
 ];
 
 function rules(kind, prop, shape, band) {
@@ -98,6 +102,14 @@ function rules(kind, prop, shape, band) {
       return [
         `${a} { ${prop}: ${v} !important; }`,
         `${a} :is(img, video) { ${prop}: ${v} !important; width: 100% !important; height: 100% !important; }`,
+      ];
+
+    // The picture itself, through whatever the block wraps it in. `width: auto`
+    // goes with it: core writes the file's own width and height on to the img,
+    // so a height alone would stretch the picture out of shape.
+    case 'imgh':
+      return [
+        `${a}.wp-block-image > img, ${a}.wp-block-image > a > img, ${a} > figure > img, ${a} > figure > a > img { ${prop}: ${v} !important; width: auto !important; }`,
       ];
 
     default:

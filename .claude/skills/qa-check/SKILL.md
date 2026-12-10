@@ -957,6 +957,7 @@ Each carries its priority and its stage. `M` means a person must confirm intent.
 | `references/handover.md` | 18. Handover cleanliness, 19. Editability | чистота передачі, невикористане, редагованість |
 | `references/platforms.md` | 20. WordPress internals, 21. Webflow internals, the Webflow connection | нутрощі WordPress і Webflow |
 | `references/browsers-devices.md` | 22. Links, browsers, devices | лінки, кросбраузер, Safari, iOS Simulator, пристрої |
+| `references/wordpress-port.md` | 23. A ported WordPress theme: roles and capabilities, what the admin does when looked at, editor-vs-page parity, empty containers, the performance budget, the head, escaping, content hygiene, theme territory | **завжди на стадії 2 для WordPress** — баги порту, яких не видно з фронту: ролі, адмінка, канва, порожні контейнери, бюджет, голова, екранування, вміст |
 | `references/reports.md` | Reports: the QA handoff (mode 4), the bugs-made report (mode 5) | **лише режими 4 і 5** |
 
 ## ⛔ 1. Fonts — SUPER-HARD HOOK (ALWAYS) · stage 1

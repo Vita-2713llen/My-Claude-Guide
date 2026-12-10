@@ -107,6 +107,31 @@ function theme_prefix_register_thing() {
 				// classic screen, where the block-editor field panel never loads
 				'editor',
 			),
+
+			/*
+			 * WHO MAY WRITE THIS, AND IT IS NOT A DETAIL YOU ADD LATER.
+			 *
+			 * Left out, `capability_type` defaults to `post` — so this type
+			 * borrows the BLOG's permissions, and anybody who can publish a blog
+			 * post can publish one of these. On a site whose Author writes the
+			 * blog that means the Author also publishes the team, the
+			 * testimonials, the FAQ and every other collection, and the first
+			 * anyone hears of it is a stranger's face on the About page. One port
+			 * shipped exactly that across eight types.
+			 *
+			 * So: a type that is not the blog gets capabilities of its own.
+			 *
+			 * `map_meta_cap => true` is LOAD-BEARING with a custom type — without
+			 * it WordPress never maps edit_post/delete_post onto these names and
+			 * an ADMINISTRATOR cannot edit the type at all, which reads as a
+			 * WordPress bug rather than a missing line.
+			 *
+			 * Then grant them, once, in the same file — see `grant` below. The
+			 * caps are stored on the role, so granting runs on activation, not on
+			 * every load.
+			 */
+			'capability_type'     => array( 'xx_thing', 'xx_things' ),
+			'map_meta_cap'        => true,
 		)
 	);
 
@@ -430,3 +455,106 @@ function theme_prefix_check_thing() {
 
 	return $problems;
 }
+
+/*
+ * ─────────────────────────────────────────────────────────────────────────
+ * WHO GETS THOSE CAPABILITIES
+ * ─────────────────────────────────────────────────────────────────────────
+ *
+ * Two profiles, and every collection on a site is one of them. Decide which
+ * when you register the type, not when somebody reports a stranger on the
+ * About page.
+ *
+ *   EDITORIAL   writing that carries a byline and a date — the blog, press,
+ *               insights. An Author may write it. Whether an Author may
+ *               PUBLISH it is the client's call and is asked out loud, because
+ *               a published entry speaks for the company; the common answer is
+ *               no, and the honest shape of "no" is: Author writes, Editor
+ *               publishes.
+ *
+ *   STRUCTURAL  the site's own furniture — team, testimonials, FAQ, use cases,
+ *               logos, navigation cards. This is not writing, it is the page.
+ *               Editor and Administrator only. An Author who can add a team
+ *               member can change who the company appears to employ.
+ *
+ * The caps live on the ROLE, so this runs once — on theme activation — and
+ * never on a normal request.
+ */
+function xx_thing_capabilities(): array {
+	return array(
+		// singular => what it is called on the role
+		"edit_xx_thing"              => true,
+		"read_xx_thing"              => true,
+		"delete_xx_thing"            => true,
+		"edit_xx_things"             => true,
+		"edit_others_xx_things"      => true,
+		"publish_xx_things"          => true,
+		"read_private_xx_things"     => true,
+		"delete_xx_things"           => true,
+		"delete_private_xx_things"   => true,
+		"delete_published_xx_things" => true,
+		"delete_others_xx_things"    => true,
+		"edit_private_xx_things"     => true,
+		"edit_published_xx_things"   => true,
+	);
+}
+
+/**
+ * Grant them. Call from the theme activation hook, not from init.
+ *
+ * @param string $profile "structural" or "editorial".
+ */
+function xx_thing_grant_caps( string $profile = "structural" ): void {
+	$all = array_keys( xx_thing_capabilities() );
+
+	// Administrator and Editor run the site; both get the whole set.
+	foreach ( array( "administrator", "editor" ) as $name ) {
+		$role = get_role( $name );
+
+		if ( $role ) {
+			foreach ( $all as $cap ) {
+				$role->add_cap( $cap );
+			}
+		}
+	}
+
+	if ( "editorial" !== $profile ) {
+		return; // structural: nobody below Editor touches it
+	}
+
+	/*
+	 * Editorial: an Author writes and manages THEIR OWN, and does not publish.
+	 * Drop publish_* here and the entry waits for an Editor — which is what
+	 * "pending review" is for, and what the client almost always meant.
+	 */
+	$author = get_role( "author" );
+
+	if ( $author ) {
+		foreach ( array( "edit_xx_thing", "read_xx_thing", "delete_xx_thing", "edit_xx_things", "delete_xx_things" ) as $cap ) {
+			$author->add_cap( $cap );
+		}
+	}
+}
+
+/*
+ * AND THE FIELD THAT IS A DECISION, NOT A FIELD.
+ *
+ * A tick that puts an entry into a page's furniture — "show on About",
+ * "featured", "employee" — is a publishing decision wearing a checkbox. It is
+ * restricted on the META, because post-level permission is not enough: anybody
+ * who may edit the entry may otherwise set it.
+ */
+register_post_meta(
+	"xx_thing",
+	"xx_thing_featured",
+	array(
+		"type"              => "boolean",
+		"single"            => true,
+		"show_in_rest"      => true,
+		"sanitize_callback" => "rest_sanitize_boolean",
+		"auth_callback"     => function (): bool {
+			// the role that may decide what the page shows, not merely edit it
+			return current_user_can( "edit_others_xx_things" );
+		},
+	)
+);

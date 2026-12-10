@@ -71,9 +71,9 @@ function xxp_styles_transfer_assets() {
 
 	wp_enqueue_script(
 		'xxp-styles-transfer',
-		get_theme_file_uri( 'upqode-panel/assets/styles-transfer.js' ),
+		get_theme_file_uri( 'assets/upqode-panel/styles-transfer.js' ),
 		array( 'wp-element', 'wp-components', 'wp-data', 'wp-core-data', 'wp-notices', 'wp-i18n' ),
-		xxp_panel_ver( 'upqode-panel/assets/styles-transfer.js' ),
+		xxp_panel_ver( 'assets/upqode-panel/styles-transfer.js' ),
 		true
 	);
 
