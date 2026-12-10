@@ -141,9 +141,9 @@ function xxp_colors_css() {
 function xxp_colors_editor_assets() {
 	wp_enqueue_script(
 		'xxp-palette-add',
-		get_theme_file_uri( 'upqode-panel/assets/palette-add.js' ),
+		get_theme_file_uri( 'assets/upqode-panel/palette-add.js' ),
 		array( 'wp-components', 'wp-element', 'wp-data', 'wp-core-data', 'wp-i18n' ),
-		xxp_panel_ver( 'upqode-panel/assets/palette-add.js' ),
+		xxp_panel_ver( 'assets/upqode-panel/palette-add.js' ),
 		true
 	);
 }

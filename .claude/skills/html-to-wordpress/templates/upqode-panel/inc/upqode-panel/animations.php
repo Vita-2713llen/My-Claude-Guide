@@ -84,9 +84,9 @@ function xxp_motion_properties( $motion ) {
 function xxp_motion_script() {
 	wp_enqueue_script(
 		'xxp-motion',
-		get_theme_file_uri( 'upqode-panel/assets/motion.js' ),
+		get_theme_file_uri( 'assets/upqode-panel/motion.js' ),
 		array(),
-		xxp_panel_ver( 'upqode-panel/assets/motion.js' ),
+		xxp_panel_ver( 'assets/upqode-panel/motion.js' ),
 		array(
 			'in_footer' => true,
 			'strategy'  => 'defer',

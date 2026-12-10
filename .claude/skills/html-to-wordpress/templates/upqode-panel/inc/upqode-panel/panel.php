@@ -169,9 +169,9 @@ function xxp_panel_breakpoints_for_js() {
 function xxp_panel_block_assets() {
 	wp_enqueue_style(
 		'xxp-panel',
-		get_theme_file_uri( 'upqode-panel/assets/panel.css' ),
+		get_theme_file_uri( 'assets/upqode-panel/panel.css' ),
 		array(),
-		xxp_panel_ver( 'upqode-panel/assets/panel.css' )
+		xxp_panel_ver( 'assets/upqode-panel/panel.css' )
 	);
 }
 add_action( 'enqueue_block_assets', 'xxp_panel_block_assets' );
@@ -261,12 +261,56 @@ add_action( 'enqueue_block_assets', 'xxp_panel_print_editor_overrides', 100 );
 function xxp_panel_editor_chrome() {
 	wp_enqueue_style(
 		'xxp-panel-editor',
-		get_theme_file_uri( 'upqode-panel/assets/editor-panels.css' ),
+		get_theme_file_uri( 'assets/upqode-panel/editor-panels.css' ),
 		array(),
-		xxp_panel_ver( 'upqode-panel/assets/editor-panels.css' )
+		xxp_panel_ver( 'assets/upqode-panel/editor-panels.css' )
 	);
 }
 add_action( 'enqueue_block_editor_assets', 'xxp_panel_editor_chrome' );
+
+/**
+ * Hide the "Additional CSS class(es)" field from anyone who does not design the theme.
+ *
+ * THE REASON IT IS A HIDDEN CONTROL AND NOT A WITHDRAWN SUPPORT. The obvious way to do this
+ * is `customClassName: false` in `dimensions.js` for the same people. That does not hide a
+ * field, it removes the `className` attribute: core declares the attribute and writes it
+ * into saved markup only while the support is on. So an Editor's editor regenerates every
+ * block without its class, which no longer matches the database, and every block carrying
+ * one comes up as "Block contains unexpected or invalid content" — including every block
+ * style the client picks by name, since a style IS a class. The long version is in
+ * `dimensions.js`, above the filter that must never grow that line back.
+ *
+ * The capability is `edit_theme_options`, which is the administrator's, and it is the same
+ * one `canEditTheme` already carries for the panel's read-only "Part of the design" line.
+ *
+ * The label is handed over translated, in core's own text domain, so the match works in
+ * whatever language the editor is running in.
+ *
+ * @return void
+ */
+function xxp_panel_hide_class_field() {
+	if ( current_user_can( 'edit_theme_options' ) ) {
+		return;
+	}
+
+	wp_enqueue_script(
+		'xxp-hide-class-field',
+		get_theme_file_uri( 'assets/upqode-panel/hide-class-field.js' ),
+		array(),
+		xxp_panel_ver( 'assets/upqode-panel/hide-class-field.js' ),
+		true
+	);
+
+	wp_localize_script(
+		'xxp-hide-class-field',
+		'xxpHideClassField',
+		array(
+			// phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- core's own string, deliberately.
+			'label' => __( 'Additional CSS class(es)' ),
+		)
+	);
+}
+add_action( 'enqueue_block_editor_assets', 'xxp_panel_hide_class_field' );
 
 
 /**

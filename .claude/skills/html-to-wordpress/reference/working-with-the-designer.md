@@ -112,3 +112,109 @@ nothing can reach and nobody can choose. Say which is which, and let them decide
 goes to the client — drafted in their language so it can be forwarded as it stands. The
 tell is a fix that would change what a real person can see or pay for; that is not resolved
 in code because code was the tool at hand.
+
+## Before building a page "the design does not cover", grep the source for it
+
+One page was built from scratch on the belief that the design had nothing for it.
+It did — a file of that name declared the whole page: the field's height, padding
+and `flex` basis, the focus rule, the empty state, and the result card's border,
+radius, padding and two type sizes. The invented version had a date, a bigger
+title and no card, none of it the source's.
+
+The miss happened because the file list was searched for the word in a page
+**name**. The file was right there; what was missing was its look.
+
+**The one rule a port runs on is that nothing exists which the source does not
+declare — and its mirror, that everything the source declares has to be ported,
+fails silently.** An invented page looks finished and passes every check, because
+the check is against itself.
+
+So before writing a line of a page, grep the source's HTML for the page's own
+words **and for its elements' classes**, not just for a filename. Inline CSS
+lives in each HTML file, not in `css/`, so a grep over `css/*.css` alone finds
+nothing and looks like proof of absence. If the search really comes up empty, say
+so in the pattern's header.
+
+## One value per screen, and the design will not agree
+
+Three things a designer asked for at once, which work together:
+
+- **An in-between width is not a new screen.** 1024 belongs to the base
+  breakpoint. The number of screens does not grow.
+- **One value per screen.** A breakpoint cannot hold two sizes; a size differs
+  *between* breakpoints only.
+- **No `calc()`.** Said outright.
+
+This matters because **the design disagrees with the panel.** One design used
+1024/1025 in 25 places — its third most common breakpoint — and sized fluidly
+inside bands the panel treats as one: a header logo running 299 → 282 → 266 →
+228 → 213 between 1440 and 1025, cards 424 → 377 → 324. So inside the base screen
+the design often changes its mind and the port cannot follow it.
+
+**When the design differs at 1024 and at 1100, the base takes the value at the
+width the designer checks** — 1024. Say the deviation out loud in the pattern's
+comment with both numbers; do not hide it and do not split the band.
+
+For *sharing a row*, use the panel's flex controls rather than a width: `grow: 1`
+over `basis: 0` makes equal columns, `basis: 100%` forces an item onto its own
+line, and `shrink: 1` with `minw: 0` lets a fixed-width column give rather than
+wrap. None of these is a `calc` and none states a size twice.
+
+### A settled deviation is not a finding
+
+A designer may knowingly choose a simpler system than the design draws — one
+flat gutter and a fixed container against a design that steps its gutter at four
+widths. Both then agree at the largest width and diverge below it, so every
+measurement sweep in that band reports the port a little wider. **Write the
+decision down with its measured band**, and report afterwards only the
+differences that this does not explain.
+
+## Fix one page at a time, and in a fixed order
+
+When a page comes up:
+
+1. **First** put your own open questions for that page in front of the designer —
+   the choices you made that need confirming, the content the client has not
+   supplied, the slugs you guessed.
+2. **Then** take their corrections for that page.
+3. Finish that page before opening another.
+
+A backlog that arrives all at once is unusable; tied to the page being worked on,
+each question is a decision they can make in a second. And asking before they
+review saves them reporting something you already know about. Keep the per-page
+list, and the detail in each pattern's own header.
+
+## "Editable" means in the block editor, on the blocks
+
+A designer who says they must be able to change something means **in the editor,
+on the blocks themselves**. An admin screen, a settings page or a sidebar field
+is not an answer, however tidy — a link on a card is the main thing, not a
+detail. The line one designer drew: details may live in the panel, but the
+substance stays in the blocks.
+
+So a section whose content they must change becomes a **synced pattern**, not a
+post type with a picker. The page keeps a one-line reference, so its other
+sections stay pattern references and the page does not detach; selecting it
+offers *Edit original*, and there every block is theirs — text, link, colour and
+spacing.
+
+## A design page can carry its spacing in an attribute
+
+One design kept three rules keyed on a `data-flow` attribute, which change
+spacing without changing anything visible in the markup:
+
+```
+[data-flow]                  { --hero-y-end: calc(var(--section-rhythm) / 2); }
+… [data-flow]) + [data-flow] { --section-y-top: var(--section-rhythm); }
+[data-flow]:last-child       { --section-y-bottom: var(--section-rhythm); }
+```
+
+So a hero on a marked page ends on **half** the rhythm; a marked band following
+another marked band starts on half too; a marked band following an unmarked one
+gets the full rhythm. Two pages that look identical are not — one hero ends on 60
+and the other on 30, for no reason you can see in either page's markup.
+
+**Count the attribute in the page before writing its hero**, and check whether it
+sits on the section or on a sibling: on one page it was on a band that was not
+the hero, so the hero kept the full rhythm. Then measure both sides' real
+padding rather than reasoning about it.

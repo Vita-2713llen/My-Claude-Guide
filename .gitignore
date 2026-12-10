@@ -49,3 +49,15 @@ __pycache__/
 # WordPress dev kit (Local → GitHub → Cloudways) — ships with the project.
 !.claude/skills/wp-dev-kit/
 !.claude/skills/wp-dev-kit/**
+
+# wp-build-playbook skill — ships with the project.
+!.claude/skills/wp-build-playbook/
+!.claude/skills/wp-build-playbook/**
+
+# wp-build-witl skill — ships with the project.
+!.claude/skills/wp-build-witl/
+!.claude/skills/wp-build-witl/**
+
+# skills-sync skill — ships with the project.
+!.claude/skills/skills-sync/
+!.claude/skills/skills-sync/**

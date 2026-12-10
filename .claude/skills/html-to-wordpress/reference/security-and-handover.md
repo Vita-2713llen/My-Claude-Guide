@@ -182,6 +182,15 @@ Then, in order:
 - [ ] the build run after the last CSS/JS edit
 - [ ] a "not verified" list handed over — scroll states, reveals, anything
       frame-dependent
+- [ ] 🔴 **the editor opened under a second account holding the client's own
+      role**, on a page of the theme's patterns, with zero validation warnings —
+      role-gated editor code is untested by construction, and the administrator
+      never sees what it does. Check the role still has `unfiltered_html`, which
+      core grants editors by default and hardening snippets take away. See
+      `reference/traps.md`, "The site is whole for you and broken for the client"
+- [ ] the handover note names every dependency on a core *string* — the hidden
+      "Additional CSS class(es)" field is matched by its label, so a WordPress
+      release that renames it brings the field back
 
 ---
 

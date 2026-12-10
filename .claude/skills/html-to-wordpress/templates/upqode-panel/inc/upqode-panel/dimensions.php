@@ -16,7 +16,7 @@
  *   - at render, PHP writes each entry as `--xxp-pt-991:…` into the block's
  *     `style` attribute. Never into saved markup, so it cannot make a block
  *     invalid;
- *   - `upqode-panel/assets/panel.css` turns each variable into its property
+ *   - `assets/upqode-panel/panel.css` turns each variable into its property
  *     inside the right media query.
  *
  * The middle screen's padding, margin and block spacing are core's own
@@ -115,6 +115,32 @@ function xxp_size_groups() {
 				'minh' => __( 'min', 'theme-textdomain' ),
 				'maxh' => __( 'max', 'theme-textdomain' ),
 			),
+		),
+		/*
+		 * THE PICTURE'S OWN HEIGHT, which is not the block's.
+		 *
+		 * Height above sizes the image block's `figure`; the picture inside keeps
+		 * whatever size it came with. The only control that reached the picture
+		 * was Fill, and Fill also writes `width: 100%`, which takes the picture's
+		 * own width away: measured on a row of accreditation seals, each one
+		 * stretched from 112px wide to the full 1020px of its row and the section
+		 * grew 138px.
+		 *
+		 * So this says the one thing that was missing — a height on the picture,
+		 * per screen, with the width left to follow it. It is what a row of marks
+		 * of different shapes needs: one height, each its own width.
+		 *
+		 * It is also the only form that survives an image optimiser. A theme rule
+		 * aimed at `.something img` is at the mercy of whatever the optimiser
+		 * rewrites the tag into — another file, a `picture` around it, its own
+		 * width and height attributes — and an inline attribute it adds would beat
+		 * the file outright.
+		 */
+		'picture' => array(
+			'label'  => __( 'Picture', 'theme-textdomain' ),
+			'blocks' => array( 'core/image', 'core/post-featured-image' ),
+			'kinds'  => array( 'imgh' => __( 'its own height', 'theme-textdomain' ) ),
+			'help'   => __( 'The height of the picture itself, not of the block around it. The width follows it, so a row of marks with different shapes can share one height.', 'theme-textdomain' ),
 		),
 		/*
 		 * `hint` and `help` belong to the GROUP, not to the function that draws it.
@@ -828,6 +854,8 @@ function xxp_size_kinds() {
 		'h'    => 'height',
 		'minh' => 'min-height',
 		'maxh' => 'max-height',
+		/* The picture's own height, not the block's — see the Picture group above. */
+		'imgh' => 'height',
 		'crop' => 'object-position',
 		'pt'   => 'padding-top',
 		'pr'   => 'padding-right',
@@ -1180,6 +1208,51 @@ function xxp_supports_render( $html, $block ) {
 		is_array( $motion ) ? xxp_motion_properties( $motion ) : array()
 	);
 
+	/*
+	 * The parts, PUT ON THE TAG — and not only into the attributes.
+	 *
+	 * `xxp_parts_as_class()` below writes them into `attrs['className']` at
+	 * render_block_data, which is enough for a DYNAMIC block, because its
+	 * render builds the wrapper from the attributes. A STATIC core block —
+	 * group, image, paragraph, buttons, nearly every block a section is made
+	 * of — does not: its HTML is what was saved, and the attribute never
+	 * reaches it. So the class sits in the block comment, is absent from the
+	 * markup, and every rule written against it does nothing, on every page,
+	 * with the block still reporting itself valid.
+	 *
+	 * Measured on a port: of a header's parts classes NONE reached the page,
+	 * while the `is-style-…` beside them did — those core writes into the
+	 * saved tag. The section looked unstyled and the markup looked right.
+	 *
+	 * Idempotent: `add_class()` does nothing to a class already there, so a
+	 * dynamic block that drew its own wrapper is untouched.
+	 */
+	$parts = $block['attrs']['xxpParts'] ?? null;
+
+	foreach ( is_array( $parts ) ? $parts : array() as $one ) {
+		if ( ! is_string( $one ) ) {
+			continue;
+		}
+
+		/* One part may be several words: a class and its modifier. */
+		foreach ( preg_split( '/\s+/', $one, -1, PREG_SPLIT_NO_EMPTY ) as $word ) {
+			if ( preg_match( '/^[a-z][a-z0-9-]*$/', $word ) ) {
+				$classes[] = $word;
+			}
+		}
+	}
+
+	/* A style's stand-in word, where one was declared, travels the same way. */
+	$stated = (string) ( $block['attrs']['className'] ?? '' );
+
+	if ( false !== strpos( $stated, 'is-style-' ) ) {
+		foreach ( xxp_style_words( $stated ) as $word ) {
+			$classes[] = $word;
+		}
+	}
+
+	$classes = array_values( array_unique( $classes ) );
+
 	if ( ! $classes && ! $props ) {
 		return $html;
 	}
@@ -1255,9 +1328,9 @@ add_filter( 'render_block_data', 'xxp_parts_as_class' );
 function xxp_dimensions_editor() {
 	wp_enqueue_script(
 		'xxp-dimensions',
-		get_theme_file_uri( 'upqode-panel/assets/dimensions.js' ),
+		get_theme_file_uri( 'assets/upqode-panel/dimensions.js' ),
 		array( 'wp-hooks', 'wp-element', 'wp-blocks', 'wp-block-editor', 'wp-components', 'wp-compose', 'wp-i18n' ),
-		xxp_panel_ver( 'upqode-panel/assets/dimensions.js' ),
+		xxp_panel_ver( 'assets/upqode-panel/dimensions.js' ),
 		true
 	);
 

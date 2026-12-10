@@ -285,3 +285,68 @@ theme where every section is a wrapper, it is not inserted at all.
 And a trap inside the trap: placed **inside** a list of blocks, everything after
 it simply does not show — on one run sixteen of thirty-four blocks ended up on
 page two, and the sandbox looked finished while showing half of itself.
+
+## On a server with no shell, bump the theme's `Version:`
+
+The cache above is a **site** transient, so git cannot touch it and a deploy
+that only copies files leaves it stale: the new pattern file is on the server,
+the page renders nothing where it is referenced, and it looks exactly like a
+registration bug.
+
+Core stores the theme's `Version` beside the cached list and compares the two —
+`WP_Theme::get_pattern_cache()`:
+
+```php
+if ( is_array( $pattern_data ) && $pattern_data['version'] === $this->get( 'Version' ) ) {
+```
+
+So **bumping `Version:` in `style.css` is the deploy-safe cache bust**, carried
+by the push itself. Measured: a stale cache planted under 1.0.4 → the new
+pattern registers, 225 patterns; the same cache planted under the current
+version → 1 pattern, the new one missing.
+
+It pays twice, which is why it is worth doing on any commit whose arrival
+matters: `style.css` is fetchable, so the served `Version:` is also the one
+witness that a deploy actually landed. A commit that touches only PHP leaves no
+mark a browser can fetch at all.
+
+Deleting the transient by hand stays the right move **locally**, where it is one
+script and the version need not move. A theme constant like `THEME_VERSION` in
+`functions.php` is a different value and drifts from the header — core reads the
+header.
+
+## A pattern file is included in directory order, so never declare a function in one
+
+Pattern files are read in the order the directory lists them, and `-` sorts
+before `.`: `ed-body-special.php` is read before `ed-body.php`. A helper
+declared inside one pattern therefore does not exist when a pattern that sorts
+earlier runs, and the failure is a fatal on one page only.
+
+Helpers shared by patterns go in `inc/`, never in a pattern file. On one port
+two sidebar cards had been written inline for exactly this reason, and the
+client could not edit them; moving the helper out was what made them patterns
+again.
+
+### A synced row freezes whatever the pattern computed
+
+Build a synced pattern **on the target server from the theme file** — never copy
+the row. Two things that are right in a printed pattern are wrong in a database
+row:
+
+- `home_url()` resolves at write time, so a row built on staging carries the
+  staging host for ever. Strip this site's own address as the row is written,
+  leaving `/path/`, and leave outside addresses whole.
+- a row holding an attachment id or a file path carries *that* install's
+  Media Library.
+
+Look a card up **by title** and print a reference to the row when it exists,
+falling back to the theme pattern when it does not — then no row number from one
+database is ever written into the theme. A builder script creates what is
+missing, per install, and never rebuilds a row that exists, because by then it is
+the client's work.
+
+Prove such a refactor by rendering the previous file out of git beside the new
+one and comparing the bytes. Normalise the **per-request counters** first —
+`wp-elements-N`, `wp-container-…-is-layout-N`, `wp-block-gallery-N` differ
+between two renderings inside one request and mean nothing — and confirm the
+comparison fails on a planted one-letter change before believing it passes.

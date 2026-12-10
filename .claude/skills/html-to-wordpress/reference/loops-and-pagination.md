@@ -187,6 +187,47 @@ tabs; extend it rather than inventing a second policy.
 
 ---
 
+
+## Two Query Loops on one page collide, in two ways
+
+Both look like "the button does nothing" rather than like an error, and a check
+that counts one grid hides them completely.
+
+**The page parameter.** Core names it after `queryId`, so two loops both left at
+`0` both answer to `?query-0-page=`. Paging one pages the other. **Give every
+loop after the first its own `queryId`.**
+
+**The grid.** A load-more script that does
+`doc.querySelector('.wp-block-post-template')` on the fetched page takes the
+**first** grid whichever button was pressed — so on one page the newsletters'
+button appended news cards and the news grid jumped 12 → 36. Match on the grid's
+own class instead, which every grid has if the panel names it.
+
+So adding a second loop to any page means a fresh `queryId` and a named grid.
+**Verify by pressing each button and counting both grids.**
+
+## A per-breakpoint panel value is dropped on `core/post-template`
+
+The attribute never reaches the rendered `<ul>` — no `style` attribute at all —
+because the template renders once per post through the same filter and the
+list's own values would land on every card. Nothing complains, and an invalid
+screen name looks like the culprit: fixing the name changes nothing, because the
+whole attribute is gone. Confirmed on a news page where two grids had written
+column counts *and* gaps there, and both had a gap of **0px at every width**
+against a design of 28/24/20.
+
+On a post template, use instead:
+
+| for | use |
+|---|---|
+| the gap | `style.spacing.blockGap` |
+| the tracks | `layout.minimumColumnWidth` or `layout.columnCount` |
+| anything per-breakpoint | a **named block style** — `is-style-grid-3-2-1` and the like |
+| a responsive gap | a token redefined per breakpoint and exposed as a spacing preset |
+
+Verify by looking for the panel's own custom properties in the **served** `<ul>`,
+not by reading the pattern.
+
 ## Related
 
 - Hiding a type or taxonomy correctly: `SKILL.md`, Defects.

@@ -233,6 +233,105 @@ Two consequences:
 Never measure a page while an editor is open on the same stack — the two of them are the
 whole pool.
 
+
+## An empty inline element inside a paragraph never reaches the canvas
+
+A decorative mark written as an empty `<span>` inside a paragraph paints on the
+page and is **absent from the editor**. Measured: the row was in the canvas four
+times at the same 334x55 as on the page, and the span nought times.
+
+A paragraph's text is a `RichText` value, and an empty inline element carrying no
+registered format is not something it keeps. No stylesheet can draw what is not
+there. Worse, **the block still reports valid**, so the block validator says
+nothing — this is invisible to every check except looking at the canvas.
+
+**So a decorative mark inside text is a pseudo-element, never an empty span.**
+And because a link is often already a flex container, the pseudo-element is a
+flex item, so `margin-left: auto` still pushes it to the far end exactly as the
+span did. Page and canvas then measure identically.
+
+The hypothesis this replaced is worth keeping, because it is the likelier guess
+and it is wrong: that `url("../icons/…")` does not resolve in the canvas. It read
+`none` because it was read off the **element** while the mask is on its
+`::before`. Measured properly, the theme's relative icon URLs resolve in the
+canvas exactly as on the page.
+
+## A sweep of the editor measures the template unless you change the rendering mode
+
+`post.php` opens a **page** with `renderingMode = "post-only"`, so
+`wp.data.select('core/block-editor').getBlocks()` really is that page's content.
+For a **post** and for **every custom type** it opens `template-locked` instead:
+the store holds the **template's** blocks, and the article sits inside a
+`core/post-content` whose `innerBlocks` are empty at that level.
+
+A validity sweep written for pages is therefore silently wrong for everything
+else. One reported 28 events at "76 blocks, all valid" — 76 is the template's own
+count — and 26 articles at "8 blocks, all valid", which is `single.html`.
+Fifty-four subjects, none of them looked at, every one green.
+
+**The tell is a count that never varies.** Compare the figure against the
+template's own block count before believing a sweep; if every subject agrees with
+the template, the sweep measured the template.
+
+For posts and custom types, dispatch
+`wp.data.dispatch('core/editor').setRenderingMode('post-only')` after load, wait,
+then read the store — it is a view preference, not an edit, so nothing is
+dirtied. The same 28 events then came back with 14 different counts between 8 and
+120.
+
+Templates and parts need `site-editor.php` **with `canvas=edit` in the address**:
+without it the store exists and is empty, which reads as "no blocks, all valid".
+Its floor check is the file's own count of `<!-- wp:` — the editor must report at
+least that many, and more wherever the template references a pattern.
+
+A type registered with `show_ui => false` has no editor screen at all and answers
+403. Not a defect to chase.
+
+## Every absolute placement is taken away in the canvas
+
+🔴 **The editor's own stylesheet carries**
+
+```css
+.block-editor-block-list__layout .block-editor-block-list__block { position: relative }
+```
+
+**— two classes.** Every rule a port writes to place something is one:
+`.prefix-hero-media { position: absolute }`. So in the canvas the editor wins,
+and **every absolutely placed layer falls back into the flow.**
+
+Measured on one port: a banner of four stacked layers — video, tint, cut-out,
+copy — became a column **4,138px tall**, each layer under the last, nothing
+overlapping anything. On the page it was pixel-correct at every width. No error,
+no invalid block, nothing in the console. The designer opened the page and could
+not work.
+
+It is not one section's problem: it hits every section that places anything, and
+it hits `sticky` and `fixed` too.
+
+**The cure is the same family as the image one above, and it is worth
+GENERATING rather than listing.** Read the theme's own stylesheets, take every
+rule whose first compound is a single prefixed class and that declares a
+`position`, and say it again at three classes inside the canvas:
+
+```css
+.editor-styles-wrapper .block-editor-block-list__block.prefix-hero-media { position: absolute }
+```
+
+A list kept by hand goes stale the first time a section is added, and it goes
+stale silently. Generated from the files, a new section is covered by existing
+and no value is ever written twice.
+
+Two things that generator has to know:
+
+- **`fixed` becomes `absolute` in the canvas.** A fixed header pins itself to
+  the editor window and floats over the toolbar, covering the controls.
+- **A block of the theme's own that places ITSELF needs its editor wrapper set
+  back to `static`.** It renders as `<div class="prefix-hero-swirl">`; the
+  editor wraps that in a block div with `position: relative` and no size, so
+  the thing inside is placed against the wrapper instead of the section — and a
+  line asking for `height: 95%` of a wrapper with no height is 95% of nothing.
+  It renders, reports itself valid, and is **zero pixels tall**.
+
 ## Related
 
 - The two notices written to the log on every request — a block registered twice,

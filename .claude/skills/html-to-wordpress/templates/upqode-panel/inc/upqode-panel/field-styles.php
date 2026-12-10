@@ -341,9 +341,9 @@ function xxp_field_styles_editor_assets() {
 
 	wp_enqueue_script(
 		'xxp-field-styles',
-		get_theme_file_uri( 'upqode-panel/assets/field-styles.js' ),
+		get_theme_file_uri( 'assets/upqode-panel/field-styles.js' ),
 		array( 'wp-components', 'wp-block-editor', 'wp-element', 'wp-core-data', 'wp-data', 'wp-i18n' ),
-		xxp_panel_ver( 'upqode-panel/assets/field-styles.js' ),
+		xxp_panel_ver( 'assets/upqode-panel/field-styles.js' ),
 		true
 	);
 

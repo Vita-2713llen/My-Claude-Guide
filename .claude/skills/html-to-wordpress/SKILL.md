@@ -56,6 +56,7 @@ what is neither — are `reference/content-model.md`.
   | `migration.md` | the site has to leave this machine — **ask which plugin first** |
   | `security-and-handover.md` | the last stretch, and once at the beginning for the audits |
   | `working-with-the-designer.md` | at the start, and whenever a correction arrives |
+  | `regression-catalogue.md` | **twice, on every port** — at Step 2 before the first block exists, and at Step 13 as the list the verification is measured against. It is the list of what shipped broken after a port was called done, and it is the only reference that is not opened on demand |
 
   (`reference/detail.md` was removed — it was never opened in any run. The long
   form of a rule lives in the rule.)
@@ -272,6 +273,27 @@ sentence.
     membership concern — it is any PDF behind a form, and above all anything
     inherited from a legacy import, where the old tree arrives intact and nothing
     links to most of it.
+16. **A thing and the admin surface it needs are ONE edit.** Registering a post
+    type, adding a screen, a field, a panel, a block style or a REST route is not
+    finished when it works for an administrator on a fresh install. In the *same*
+    edit: the roles that may see it and the roles that may change it are declared,
+    its labels read in the client's words, what it should not offer is **not
+    registered** rather than hidden later, and its address answers correctly for
+    somebody who is not signed in.
+
+    There is no "we will tidy the admin at the end", because the end is an audit
+    finding thirty of these at once, each needing the context that was in your
+    head on the day and is not there a week later. One port finished with an
+    Author publishing onto the company's own pages, a Contributor embedding any
+    iframe, Editors saving over the global typography, a taxonomy answering on a
+    public URL it had no template for, a menu shown to every role for a type with
+    no entries, and a screen that wrote post meta every time somebody looked at
+    it. Not one was hard. Every one was a line not written on the day.
+
+    So when the work touches the theme or wp-admin — **access, labels,
+    visibility, styles** — it is done at once, in that edit, or it is not done.
+    `reference/regression-catalogue.md` §0–§2 is the list, and §1.2 is the
+    capability walk that proves it.
 
 Phase 2 adds one more, and it carries the same weight as the rest: **the page is
 opened and checked in the editor** — at Desktop, Tablet and Mobile, with the
@@ -343,6 +365,49 @@ defect to be redone, not a decision to discuss.
 - **A move to another host replaces the address the database actually carries,
   not the one the site was opened at** — serialisation-safe, and the database is
   searched again afterwards to prove it is gone.
+- **A GET writes nothing.** Not post meta, not an option, not a transient, not a
+  cron event, not a generated image. Deferred work goes to a scheduled event,
+  created by something that is already a write.
+- **A meta key is registered with `sanitize_callback`, `auth_callback` and an
+  explicit `show_in_rest`.** Each default is a defect: no auth means anyone who
+  can edit the post can write it, and thoughtless REST exposure means the world
+  can read it.
+- **A capability check tests the capability, never the role name.** And the REST
+  doors of every custom type — collection, single, `_fields`, **search** — are
+  fetched signed out before handover.
+- **Nothing in wp-admin is hidden with CSS.** Do not register it, or remove it
+  with the hook that owns it. CSS leaves the thing reachable by address and
+  returns after every core update.
+- **A control accepts exactly what the server accepts** — one list of permitted
+  units and functions, read by the panel and by the renderer. A canvas that
+  applies what the server drops reads to the designer as a failed save.
+- **An inherited value is shown as a placeholder, never as the screen's own**, and
+  a value set at one screen writes that screen and that side only.
+- **Empty containers are counted after inserting every pattern**, not on the pages
+  that happen to exist — patterns are where they come back.
+- **No state class, brand colour literal or address is ever stored in content.**
+  `is-on` saved into a block is a state nobody can explain; a hex written by PHP
+  into post content is a token that escaped.
+- **No front-end request fetches an external host.** A board, a feed, an API: a
+  scheduled job writes a transient and the page reads only the transient.
+- **Every visitor gets the same build.** A staleness check limited to
+  administrators or to `WP_DEBUG` means the only person who could notice the
+  difference is the one who cannot see it.
+- **The head is assembled once, and a buffer is closed only at the level it was
+  opened.** Rendering the page inside `wp_head` to look for something in it costs
+  a second render and corrupts whatever else opened a buffer.
+- **`esc_attr( wp_json_encode( … ) )` is not safe for a JSON blob in an
+  attribute** — an existing `&quot;` is not re-encoded, and that is a stored XSS a
+  Contributor can reach.
+- **Revisions are capped, comments are off where there are none — on existing
+  entries too — and the default category cannot come back on save.**
+- **Nothing a client must change is a constant in PHP**, and code never looks a
+  term up by its name.
+- **A comment says what the code does and why** — no date, no person, no client,
+  no ticket. CSS and JS comments are served to every visitor.
+
+The whole of this list, with the measurement for each line, is
+`reference/regression-catalogue.md`.
 
 ## The UPQODE panel — how every value gets onto the page
 
@@ -546,7 +611,16 @@ Every declaration in the source answers one question: which of these is it?
 `className`, so a class typed there and a style picked from the list end up in the
 same field; a client who clears it clears both. The words the design's skeleton
 needs travel in `<prefix>Parts`, which is read-only, and the class field is
-removed for anyone without `edit_theme_options`.
+**hidden** — not withdrawn — for anyone without `edit_theme_options`.
+
+🔴 **Hide that field with CSS, never with `customClassName: false`.** Switching
+the support off removes the `className` attribute itself, so every block
+carrying a class — a block style included — comes up as *Block contains
+unexpected or invalid content* for the client and for nobody else. It cost 404
+broken blocks across 196 pattern files on one port. The panel ships
+`hide-class-field.js` for this; the mechanism, and the rest of the editor code
+that behaves differently for a non-administrator, is in `reference/traps.md`,
+“The site is whole for you and broken for the client”.
 
 ### Block styles — the panel's other half
 
@@ -985,9 +1059,15 @@ If the user already said which site, act on it: do not survey the machine.
 - **The theme header is filled in when the theme is created, not before
   handover.** `style.css` carries the project's name as `Theme Name`, and the line
   below it reads **`By UPQODE`** — that is the author line the client sees in
-  Appearance → Themes, and it is checked at handover every time. Add
-  `screenshot.png` as well (1200×900): a theme card with a grey placeholder is the
-  first thing anyone notices in that screen.
+  Appearance → Themes, and it is checked at handover every time.
+
+  **`screenshot.png` (1200×900) is taken the moment the home page's hero first
+  renders** — not at theme creation, where there is nothing to photograph, and not
+  at handover, where it becomes a last-minute chore nobody budgeted. The hero is
+  the first thing in the build that looks like the design, so it is the first
+  moment the file can exist; take it then, and retake it only if the hero
+  changes. A theme card with a grey placeholder is the first thing anyone notices
+  in Appearance → Themes, and the longer it stays grey the more normal it looks.
   **The name is the only place UPQODE appears.** The theme's **slug**, its text
   domain, its CSS class prefix and its function prefix all take the project's
   name — `modix-`, not `upqode-`. Those strings end up in every selector and every
@@ -2978,6 +3058,25 @@ If there is genuinely no search on the site, say so rather than leaving a
 half-built search page behind — an orphan template is worse than none, because it
 is reachable by URL and looks abandoned.
 
+**Three things these pages get wrong even when they exist**, each found after a
+port was called done:
+
+- **An archive with nothing in it is a soft 404.** An empty category or tag
+  answers 200 with a styled page and no entries, which search engines index as
+  thin content and a visitor reads as broken. Decide per taxonomy: either the
+  archive is closed (`public => false`, or redirected to the listing the design
+  actually has), or it carries an empty state in words. One port shipped
+  `/category/uncategorized/` as a styled page with nothing on it.
+- **The card's text comes from the entries, not from the mock-up.** An excerpt
+  field left holding the design's placeholder sentence ships that sentence to the
+  live site, on every card, in the search results and in the feed.
+- **And the mirror of the orphan above: a template that can never be shown.** If
+  every archive is closed or redirected, `archive.html` is unreachable — yet it
+  is still listed in Site Editor → Templates, and an edit the client makes there
+  goes nowhere. Remove it, or leave it and say in the handover which addresses
+  reach it. The same question is asked of every template in the set, once: *what
+  URL shows this?* A template with no answer is a defect in either direction.
+
 ## A block has to survive the client editing it
 
 Everything a run builds is tested with one item in it and looks right. The
@@ -3944,6 +4043,26 @@ a per-instance setting the pattern made deliberately in the panel (a padding, a
 height at one screen, an `align`). Everything else is a value that should have
 been in `theme.json`.
 
+**1b. The panel read-back — the value is not only ON the block, it is VISIBLE in
+the panel.** The ownership pass proves the CSS does not own the value; the canvas
+diff proves the page and the editor agree; neither proves the designer can *see*
+the number. Those are three different questions and the third fails on its own.
+
+So on a finished section, open the panel and read the fields — at each screen the
+source sets a value:
+
+| What to confirm | The failure it catches |
+|---|---|
+| a value in effect shows in its field, not as a blank | the designer reads "nothing is set", sets it again, and now it is set twice |
+| a value inherited from a wider screen shows as a **placeholder**, not as this screen's own filled number | it becomes impossible to tell where a value lives, and "clear this screen" does nothing visible |
+| a block that draws one of several marks shows **which** mark is chosen | one port showed "nothing chosen" on 227 of 324 such blocks, because the drawing came from a class |
+| the field's own units are the ones the server keeps | the canvas applies what the page drops — see the units rule |
+
+The rule in one line: **a value the page uses and the panel does not show is not
+editable**, however correct the markup is. A section passes this only when every
+number the design sets can be found in the sidebar by someone who did not build
+it.
+
 **2. The sidebar reads like English.** Select every custom block on the page and
 read its panel out loud. A raw attribute name, a storage key, an `[object Object]`,
 or a number where a choice belongs is a defect, not a rough edge. This is the check
@@ -4281,7 +4400,11 @@ verification list — is `reference/migration.md`.
 - [ ] `style.css` names the project and reads `By UPQODE`, with a real
       `screenshot.png`; slug, text domain and class prefix use the project's name
 - [ ] `404.html`, `search.html` and `archive.html` carry the design — opened and
-      looked at, not assumed
+      looked at, not assumed; every template in the set answered *what URL shows
+      this?*, an archive with no entries closed or given an empty state in words
+      rather than a styled 200, and no card text left holding the mock-up's
+      placeholder sentence
+- [ ] `screenshot.png` taken when the home hero first rendered, not at handover
 - [ ] Every repeating block tested by adding one item and deleting one, in the
       editor
 - [ ] Page weight measured: images resized and in WebP/AVIF, no multi-megabyte
@@ -4424,3 +4547,44 @@ verification list — is `reference/migration.md`.
 - [ ] Manifest written; drift check green
 - [ ] A "not verified" list handed over — scroll states, reveals, anything
       frame-dependent
+
+### The regression gates — `reference/regression-catalogue.md`, with the number
+
+Each of these is a count or a signed-out fetch, not an opinion. A gate with no
+number next to it is not closed.
+
+- [ ] **The capability walk**: every role the site actually has signed into, and
+      the screens, panels and fields it reached written down — Editor cannot
+      reach global styles, export/import or the theme's developer screens; Author
+      publishes only what the client agreed; Contributor cannot embed raw markup
+- [ ] Every registered meta key has `sanitize_callback`, `auth_callback` and an
+      explicit `show_in_rest`; every custom type's REST collection, single,
+      `_fields` and **search** fetched signed out
+- [ ] `DISALLOW_FILE_EDIT` on and both editors tried **by address**; nothing in
+      wp-admin hidden with CSS; every custom type and taxonomy label written
+- [ ] **A GET wrote nothing**: table hashes identical after fetching every public
+      URL and every theme admin screen twice
+- [ ] Editor and page proven equal per screen for every value class the panel
+      writes — permitted and forbidden units both, inherited shown as a
+      placeholder, one screen and one side written at a time, Reset naming and
+      clearing everything
+- [ ] **The panel read-back**: every value the page uses is visible in the sidebar
+      at the screen that sets it — no blank field standing for a value in effect,
+      and the chosen mark shown on every block that draws one
+- [ ] **Zero empty containers, counted after inserting every pattern**; zero
+      classes in "Additional CSS class(es)"; the share of core blocks carrying a
+      theme class recorded, and every such class used by CSS, PHP, JS or the
+      database
+- [ ] Nothing stays hidden with JavaScript blocked or after the reveal timeout;
+      a stagger's delay proven to differ between the first and last item
+- [ ] Render-blocking links per page counted; no front-end request to an external
+      host; queries per uncached page recorded for the header alone; every
+      visitor served the same build
+- [ ] The theme writes no SEO; every non-indexable address carries its own
+      `noindex`; a refused entry's 404 leaks no title, description or canonical;
+      security headers proven on a **cached** response fetched signed out
+- [ ] The database searched for every host the project has used; no brand colour
+      literal and no state class in content; nothing the client must change left
+      as a PHP constant
+- [ ] Comments in theme CSS and JS carry no date, person, client or ticket; the
+      `.pot` regenerated with the last string; the leftovers walked with counts
